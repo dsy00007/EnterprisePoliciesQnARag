@@ -28,9 +28,9 @@ The teaching agent advances one step at a time and marks completion after implem
 - [ ] 3.4 Build pipeline orchestration with retries and dead-letter handling
 
 ## Phase 4: Chunking And Index Design
-- [ ] 4.1 Implement baseline chunking strategy
-- [ ] 4.2 Add metadata-aware chunk enrichment
-- [ ] 4.3 Define index schema for hybrid retrieval
+- [x] 4.1 Implement baseline chunking strategy
+- [x] 4.2 Add metadata-aware chunk enrichment
+- [x] 4.3 Define index schema for hybrid retrieval
 - [ ] 4.4 Validate chunk quality on sample queries
 
 ## Phase 5: Embeddings And Retrieval

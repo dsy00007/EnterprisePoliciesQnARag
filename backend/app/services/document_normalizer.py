@@ -31,32 +31,84 @@ def is_document_metadata(line):
     )
 
 
-def normalize_page_text(page_text):
-    lines = [
-        clean_line(line)
-        for line in page_text.splitlines()
-    ]
+def is_noise_line(line):
+    """Filter non-content lines such as repeating headers and TOC rows."""
 
-    # Remove empty lines and repeated document metadata
-    return [
-        line for line in lines
-        if line and not is_document_metadata(line)
-    ]
+    compact = re.sub(r"\s+", " ", line).strip()
+    lowered = compact.lower()
+
+    if lowered == "table of contents":
+        return True
+
+    # Example: "Leave Policy 1 (6)"
+    if re.match(r"^leave\s+policy\s+\d+\s*\(\d+\)$", lowered):
+        return True
+
+    # TOC rows with long leader dots and a page number.
+    if re.search(r"\.{5,}\s*\d+$", compact):
+        return True
+
+    return False
+
+
+def extract_page_paragraphs(page_text):
+    """
+    Extract paragraph blocks from one page while preserving boundaries.
+    """
+
+    paragraphs = []
+    current_lines = []
+
+    for raw_line in page_text.splitlines():
+        line = clean_line(raw_line)
+
+        if not line:
+            if current_lines:
+                paragraphs.append(" ".join(current_lines))
+                current_lines = []
+            continue
+
+        if is_document_metadata(line) or is_noise_line(line):
+            continue
+
+        current_lines.append(line)
+
+    if current_lines:
+        paragraphs.append(" ".join(current_lines))
+
+    return paragraphs
 
 
 def should_join_pages(previous_text, next_text):
     if not previous_text or not next_text:
         return False
 
-    # Previous paragraph appears unfinished.
+    # Previous paragraph appears finished.
     if previous_text.rstrip().endswith((".", "?", "!", ":", ";")):
         return False
 
-    # Avoid joining headings.
-    if len(next_text) < 100 and next_text.isupper():
+    next_text = next_text.lstrip()
+
+    if not next_text:
         return False
 
-    return True
+    # Avoid joining heading-like lines.
+    if len(next_text) < 100 and next_text.upper() == next_text:
+        return False
+
+    # Join only likely continuation starts.
+    continuation_starts = (
+        "and ", "or ", "to ", "of ", "for ", "in ",
+        "on ", "with ", "by ", "basis "
+    )
+
+    if next_text[0].islower():
+        return True
+
+    if next_text.lower().startswith(continuation_starts):
+        return True
+
+    return False
 
 
 def normalize_document(pages):
@@ -65,23 +117,24 @@ def normalize_document(pages):
     for page in pages:
         page_number = page["page_number"]
 
-        lines = normalize_page_text(page["text"])
+        page_paragraphs = extract_page_paragraphs(page["text"])
 
-        if not lines:
-            continue
+        for paragraph_text in page_paragraphs:
 
-        page_text = " ".join(lines)
-
-        if paragraphs and should_join_pages(
-            paragraphs[-1]["text"],
-            page_text
-        ):
-            paragraphs[-1]["text"] += " " + page_text
-            paragraphs[-1]["source_pages"].append(page_number)
-        else:
-            paragraphs.append({
-                "text": page_text,
-                "source_pages": [page_number]
-            })
+            if (
+                paragraphs
+                and paragraphs[-1]["source_pages"][-1] != page_number
+                and should_join_pages(
+                    paragraphs[-1]["text"],
+                    paragraph_text
+                )
+            ):
+                paragraphs[-1]["text"] += " " + paragraph_text
+                paragraphs[-1]["source_pages"].append(page_number)
+            else:
+                paragraphs.append({
+                    "text": paragraph_text,
+                    "source_pages": [page_number]
+                })
 
     return paragraphs
