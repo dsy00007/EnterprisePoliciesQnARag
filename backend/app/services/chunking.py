@@ -2,6 +2,7 @@
 import tiktoken
 from pathlib import Path
 import sys
+import re
 
 try:
     from app.services.table_normalizer import table_to_text
@@ -42,28 +43,111 @@ class DocumentChunker:
 
         return parts
 
+    def split_semantic_blocks(self, text):
+        """
+        Split paragraph text into semantic blocks before token splitting.
+
+        Boundaries are based on common policy-document structures:
+        - numbered headings (e.g. 6.1, 6.1.1)
+        - bullet markers (e.g. • item)
+        """
+
+        text = re.sub(r"\s+", " ", text).strip()
+
+        if not text:
+            return []
+
+        boundary_pattern = re.compile(
+            r"(?=(?:\b\d+(?:\.\d+){1,3}\.?(?:\s+|$)|\s[•\-]\s+))"
+        )
+
+        starts = [0]
+
+        for match in boundary_pattern.finditer(text):
+            index = match.start()
+
+            if index > 0:
+                starts.append(index)
+
+        starts = sorted(set(starts))
+        starts.append(len(text))
+
+        blocks = []
+
+        for i in range(len(starts) - 1):
+            block = text[starts[i]:starts[i + 1]].strip()
+
+            if block:
+                blocks.append(block)
+
+        return blocks
+
+    def extract_section_hint(self, text):
+        """Best-effort section hint for retrieval metadata."""
+
+        text = text.strip()
+
+        numbered_heading = re.match(
+            r"^(\d+(?:\.\d+){0,3})\.?\s+([^\n•]+)",
+            text
+        )
+
+        if numbered_heading:
+            number = numbered_heading.group(1).strip()
+            title = numbered_heading.group(2).strip()
+            return f"{number} {title}".strip()
+
+        bullet_heading = re.match(r"^[•\-]\s+([^\n]+)", text)
+
+        if bullet_heading:
+            return bullet_heading.group(1).strip()[:80]
+
+        first_sentence = re.split(r"[\.!?]", text, maxsplit=1)[0].strip()
+
+        if first_sentence:
+            return first_sentence[:80]
+
+        return None
+
     def create_chunks(self, document):
 
         chunks = []
         current_text = ""
         current_pages = set()
+        current_source_ids = []
+        current_section_hint = None
         chunk_number = 1
 
-        def save_chunk(text, pages, element_type):
+        def save_chunk(
+            text,
+            pages,
+            element_type,
+            source_element_ids,
+            section_hint=None,
+            table_classification=None
+        ):
             nonlocal chunk_number
 
             if not text.strip():
                 return
 
+            sorted_pages = sorted(pages)
+
             chunks.append({
                 "chunk_id": (
                     f"{document['document_id']}-chunk-{chunk_number}"
                 ),
+                "chunk_index": chunk_number,
                 "document_id": document["document_id"],
                 "document_name": document["document_name"],
                 "content": text.strip(),
                 "content_type": element_type,
-                "source_pages": sorted(pages)
+                "source_pages": sorted_pages,
+                "page_start": sorted_pages[0],
+                "page_end": sorted_pages[-1],
+                "section_hint": section_hint,
+                "table_classification": table_classification,
+                "source_element_id": source_element_ids,
             })
 
             chunk_number += 1
@@ -104,6 +188,94 @@ class DocumentChunker:
                 continue
 
             pages = set(element["source_pages"])
+            element_id = element.get("element_id")
+            element_section_hint = None
+
+            if element_type == "paragraph":
+                semantic_blocks = self.split_semantic_blocks(text)
+
+                if not semantic_blocks:
+                    semantic_blocks = [text]
+
+                for block in semantic_blocks:
+
+                    block_section_hint = self.extract_section_hint(block)
+
+                    # Split an oversized semantic block.
+                    if self.count_tokens(block) > self.max_tokens:
+
+                        if current_text:
+                            save_chunk(
+                                current_text,
+                                current_pages,
+                                "paragraph",
+                                current_source_ids,
+                                current_section_hint,
+                            )
+                            current_text = ""
+                            current_pages = set()
+                            current_source_ids = []
+                            current_section_hint = None
+
+                        parts = self.split_text(
+                            block, self.max_tokens
+                        )
+
+                        for part in parts:
+                            save_chunk(
+                                part,
+                                pages,
+                                "paragraph",
+                                [element_id] if element_id else [],
+                                block_section_hint,
+                            )
+
+                        continue
+
+                    combined = (
+                        current_text + "\n\n" + block
+                        if current_text else block
+                    )
+
+                    if (
+                        current_text
+                        and self.count_tokens(combined) > self.target_tokens
+                    ):
+                        previous_text = current_text
+
+                        save_chunk(
+                            previous_text,
+                            current_pages,
+                            "paragraph",
+                            current_source_ids,
+                            current_section_hint,
+                        )
+
+                        # Preserve some overlap for context.
+                        previous_tokens = self.encoder.encode(
+                            previous_text
+                        )
+
+                        overlap = self.encoder.decode(
+                            previous_tokens[-self.overlap_tokens:]
+                        )
+
+                        current_text = overlap + "\n\n" + block
+                        current_pages = pages.copy()
+                        current_source_ids = (
+                            [element_id] if element_id else []
+                        )
+                        current_section_hint = block_section_hint
+
+                    else:
+                        current_text = combined
+                        current_pages.update(pages)
+                        if element_id and element_id not in current_source_ids:
+                            current_source_ids.append(element_id)
+                        if not current_section_hint and block_section_hint:
+                            current_section_hint = block_section_hint
+
+                continue
 
             # Tables are handled independently to avoid
             # merging unrelated table content with paragraphs.
@@ -113,81 +285,36 @@ class DocumentChunker:
                     save_chunk(
                         current_text,
                         current_pages,
-                        "paragraph"
+                        "paragraph",
+                        current_source_ids,
+                        current_section_hint,
                     )
                     current_text = ""
                     current_pages = set()
+                    current_source_ids = []
+                    current_section_hint = None
 
                 for part in self.split_text(
                     text, self.max_tokens
                 ):
-                    save_chunk(part, pages, "table")
-
-                continue
-
-            # Split an oversized paragraph.
-            if self.count_tokens(text) > self.max_tokens:
-
-                if current_text:
-                    save_chunk(
-                        current_text,
-                        current_pages,
-                        "paragraph"
-                    )
-                    current_text = ""
-                    current_pages = set()
-
-                parts = self.split_text(
-                    text, self.max_tokens
-                )
-
-                for part in parts:
                     save_chunk(
                         part,
                         pages,
-                        "paragraph"
+                        "table",
+                        [element_id] if element_id else [],
+                        section_hint=None,
+                        table_classification=classification,
                     )
 
                 continue
-
-            combined = (
-                current_text + "\n\n" + text
-                if current_text else text
-            )
-
-            if (
-                current_text
-                and self.count_tokens(combined) > self.target_tokens
-            ):
-                previous_text = current_text
-
-                save_chunk(
-                    previous_text,
-                    current_pages,
-                    "paragraph"
-                )
-
-                # Preserve some overlap for context.
-                previous_tokens = self.encoder.encode(
-                    previous_text
-                )
-
-                overlap = self.encoder.decode(
-                    previous_tokens[-self.overlap_tokens:]
-                )
-
-                current_text = overlap + "\n\n" + text
-                current_pages = pages.copy()
-
-            else:
-                current_text = combined
-                current_pages.update(pages)
 
         if current_text:
             save_chunk(
                 current_text,
                 current_pages,
-                "paragraph"
+                "paragraph",
+                current_source_ids,
+                current_section_hint,
             )
 
         return chunks

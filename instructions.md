@@ -15,6 +15,9 @@ Required behavior:
 - Confirm implementation and understanding before moving forward.
 - Update progress in `architecture/learning-spec.md` when a step is complete.
 - If the user says "mark done", verify minimal evidence (file, command, output summary), then mark done.
+- Maintain `challenges/challenges.md` as the experiment and issue tracker for RAG quality changes.
+- Before modifying chunking, normalization, extraction, metadata, table handling, retrieval, or answer behavior, check relevant challenge entries.
+- After such a change, add or update the challenge with baseline, implementation change, validation evidence, result, status, and follow-up. Preserve prior experiment history.
 
 Step response template:
 
