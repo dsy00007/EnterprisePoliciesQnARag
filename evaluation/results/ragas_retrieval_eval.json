@@ -1,0 +1,71 @@
+{
+  "top_k": 3,
+  "total_queries": 5,
+  "hit_rate_at_k": 1,
+  "ragas": {
+    "id_based_context_precision": 0.3333333333333333,
+    "id_based_context_recall": 1.0
+  },
+  "per_query": [
+    {
+      "question": "How many contingency leave days are allowed?",
+      "expected_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-3"
+      ],
+      "predicted_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-3",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-1",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-2"
+      ],
+      "hit_at_k": 1
+    },
+    {
+      "question": "What is the carry-forward rule for privilege leave?",
+      "expected_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-2"
+      ],
+      "predicted_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-2",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-5",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-4"
+      ],
+      "hit_at_k": 1
+    },
+    {
+      "question": "What is bereavement leave entitlement?",
+      "expected_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-5"
+      ],
+      "predicted_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-5",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-1",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-2"
+      ],
+      "hit_at_k": 1
+    },
+    {
+      "question": "Who approves leave in the RASIC table?",
+      "expected_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-9"
+      ],
+      "predicted_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-9",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-8",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-7"
+      ],
+      "hit_at_k": 1
+    },
+    {
+      "question": "What does CL stand for?",
+      "expected_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-7"
+      ],
+      "predicted_chunk_ids": [
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-7",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-8",
+        "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-9"
+      ],
+      "hit_at_k": 1
+    }
+  ]
+}

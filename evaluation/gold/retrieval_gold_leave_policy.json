@@ -1,0 +1,37 @@
+[
+  {
+    "question": "How many contingency leave days are allowed?",
+    "expected_chunk_ids": [
+      "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-3"
+    ],
+    "preferred_content_type": "paragraph"
+  },
+  {
+    "question": "What is the carry-forward rule for privilege leave?",
+    "expected_chunk_ids": [
+      "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-2"
+    ],
+    "preferred_content_type": "paragraph"
+  },
+  {
+    "question": "What is bereavement leave entitlement?",
+    "expected_chunk_ids": [
+      "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-5"
+    ],
+    "preferred_content_type": "paragraph"
+  },
+  {
+    "question": "Who approves leave in the RASIC table?",
+    "expected_chunk_ids": [
+      "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-9"
+    ],
+    "preferred_content_type": "table"
+  },
+  {
+    "question": "What does CL stand for?",
+    "expected_chunk_ids": [
+      "2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.pdf-chunk-7"
+    ],
+    "preferred_content_type": "table"
+  }
+]

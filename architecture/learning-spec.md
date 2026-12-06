@@ -31,7 +31,7 @@ The teaching agent advances one step at a time and marks completion after implem
 - [x] 4.1 Implement baseline chunking strategy
 - [x] 4.2 Add metadata-aware chunk enrichment
 - [x] 4.3 Define index schema for hybrid retrieval
-- [ ] 4.4 Validate chunk quality on sample queries
+- [x] 4.4 Validate chunk quality on sample queries
 
 ## Phase 5: Embeddings And Retrieval
 - [ ] 5.1 Generate embeddings and load Azure AI Search index
