@@ -5,7 +5,12 @@ from pathlib import Path
 
 
 try:
-    from app.core.observability import flush_langfuse, get_langfuse_client, observe_if_configured
+    from app.core.observability import (
+        flush_langfuse,
+        get_langfuse_client,
+        observe_if_configured,
+        update_current_span,
+    )
     from app.services.embedder import DeterministicHashEmbedder, EmbeddingConfig
     from app.services.index_prep import build_index_documents
 except ModuleNotFoundError:
@@ -15,7 +20,12 @@ except ModuleNotFoundError:
     if str(BACKEND_ROOT) not in sys.path:
         sys.path.insert(0, str(BACKEND_ROOT))
 
-    from app.core.observability import flush_langfuse, get_langfuse_client, observe_if_configured
+    from app.core.observability import (
+        flush_langfuse,
+        get_langfuse_client,
+        observe_if_configured,
+        update_current_span,
+    )
     from app.services.embedder import DeterministicHashEmbedder, EmbeddingConfig
     from app.services.index_prep import build_index_documents
 
@@ -51,12 +61,13 @@ def main() -> None:
 
     langfuse_client = get_langfuse_client()
     if langfuse_client is not None:
-        langfuse_client.update_current_span(
-            metadata={
-                "record_count": len(docs),
+        update_current_span(
+            input={"chunk_count": len(chunks)},
+            output={
+                "index_document_count": len(docs),
                 "embedding_dimension": len(docs[0]["content_vector"]),
-                "output_jsonl": str(output_path),
-            }
+            },
+            metadata={"output_format": "jsonl"},
         )
         langfuse_client.score_current_trace(name="index_record_count", value=float(len(docs)))
     flush_langfuse()

@@ -6,8 +6,10 @@ import pymupdf
 from app.services.table_classifier import classify_candidate
 from app.services.table_normalizer import normalize_table
 from app.services.document_normalizer import normalize_document
+from app.core.observability import observe_if_configured, update_current_span
 
 
+@observe_if_configured(name="process_pdf", as_type="chain", capture_input=False, capture_output=False)
 def process_pdf(pdf_path: str):
     """
     Main PDF processing pipeline.
@@ -19,6 +21,7 @@ def process_pdf(pdf_path: str):
     """
 
     pdf_path = Path(pdf_path)
+    update_current_span(input={"source_type": pdf_path.suffix.lower()})
 
     extracted_pages = []
     extracted_tables = []
@@ -60,10 +63,25 @@ def process_pdf(pdf_path: str):
     # Normalize document text across pages
     normalized_paragraphs = normalize_document(extracted_pages)
 
-    return {
+    result = {
         "document_name": pdf_path.name,
         "total_pages": len(extracted_pages),
         "raw_pages": extracted_pages,
         "normalized_paragraphs": normalized_paragraphs,
         "tables": extracted_tables
     }
+
+    table_counts = {}
+    for table in extracted_tables:
+        classification = table["classification"]
+        table_counts[classification] = table_counts.get(classification, 0) + 1
+
+    update_current_span(
+        output={
+            "page_count": len(extracted_pages),
+            "paragraph_count": len(normalized_paragraphs),
+            "table_count": len(extracted_tables),
+        },
+        metadata={"table_counts_by_classification": table_counts},
+    )
+    return result

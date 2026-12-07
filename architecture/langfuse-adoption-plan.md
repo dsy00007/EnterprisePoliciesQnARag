@@ -41,7 +41,7 @@ This document maps Langfuse usage to the learning phases and runtime lifecycle.
 
 The Python SDK does not launch Langfuse. Run the official Langfuse self-host deployment separately with Docker Compose, then open its web UI (default local URL: `http://localhost:3000`). Create a project and generate its API keys in the project settings.
 
-In PowerShell, set the project's keys for the current terminal session and run an instrumented evaluation:
+The observability helper loads the repository-root `.env` without overriding variables already set in the process. Keep the project's API keys there for local development; `.env` is ignored by Git. Alternatively, set the keys in PowerShell for the current session and run an instrumented evaluation:
 
 ```powershell
 $env:LANGFUSE_PUBLIC_KEY = "pk-lf-..."
@@ -61,13 +61,14 @@ If the self-hosted server runs on another machine, set `LANGFUSE_HOST` to its re
 ## Environment Variables
 
 Langfuse tracing is active only when these variables are set:
-- LANGFUSE_PUBLIC_KEY
-- LANGFUSE_SECRET_KEY
-- LANGFUSE_HOST (optional, defaults to the self-hosted local URL `http://localhost:3000`)
+- `LANGFUSE_PUBLIC_KEY`
+- `LANGFUSE_SECRET_KEY`
+- `LANGFUSE_HOST` (defaults to `http://localhost:3000`)
+- `LANGFUSE_BASE_URL` is accepted as an alias when `LANGFUSE_HOST` is not set.
 
 ## Guardrail Notes
 
 - Do not send raw document content or PII to Langfuse metadata by default.
 - Current instrumentation uses capture_input=false and capture_output=false.
-- Record only counts, IDs, scores, and file path metadata in traces.
-- The repository configures the SDK only; the Langfuse server and its database/storage services must be deployed separately.
+- Record counts, scores, and opaque IDs only; avoid filenames or document text if names may contain sensitive information.
+- The repository includes `docker-compose.yml` for the self-hosted server stack; keep its credentials private and provide the project API keys to the Python SDK through the ignored `.env` or process environment.

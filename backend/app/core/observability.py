@@ -2,15 +2,23 @@ from __future__ import annotations
 
 import os
 from functools import wraps
+from pathlib import Path
 from typing import Any, Callable, TypeVar
+
+from dotenv import load_dotenv
 
 
 F = TypeVar("F", bound=Callable[..., Any])
 DEFAULT_LANGFUSE_HOST = "http://localhost:3000"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+
+load_dotenv(REPOSITORY_ROOT / ".env", override=False)
+os.environ.setdefault("OTEL_SERVICE_NAME", "enterprise-rag")
 
 
 def _configure_langfuse_host() -> None:
-    os.environ.setdefault("LANGFUSE_HOST", DEFAULT_LANGFUSE_HOST)
+    if not os.getenv("LANGFUSE_HOST"):
+        os.environ["LANGFUSE_HOST"] = os.getenv("LANGFUSE_BASE_URL", DEFAULT_LANGFUSE_HOST)
 
 
 def is_langfuse_enabled() -> bool:
@@ -61,3 +69,16 @@ def flush_langfuse() -> None:
         return
 
     client.flush()
+
+
+def update_current_span(
+    *,
+    input: Any | None = None,
+    output: Any | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    client = get_langfuse_client()
+    if client is None:
+        return
+
+    client.update_current_span(input=input, output=output, metadata=metadata)

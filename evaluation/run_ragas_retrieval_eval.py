@@ -15,7 +15,12 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1] / "backend"
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.core.observability import flush_langfuse, get_langfuse_client, observe_if_configured
+from app.core.observability import (
+    flush_langfuse,
+    get_langfuse_client,
+    observe_if_configured,
+    update_current_span,
+)
 
 
 STOPWORDS = {
@@ -71,6 +76,13 @@ def score_chunk(question: str, chunk: dict, preferred_content_type: str | None) 
 
 @observe_if_configured(name="retrieve_top_k", as_type="retriever", capture_input=False, capture_output=False)
 def retrieve_top_k(chunks: list[dict], question: str, preferred_content_type: str | None, top_k: int) -> list[str]:
+    update_current_span(
+        input={
+            "query": question,
+            "top_k": top_k,
+            "content_type_filter": preferred_content_type,
+        }
+    )
     scored = []
     for chunk in chunks:
         if preferred_content_type and chunk.get("content_type") != preferred_content_type:
@@ -79,13 +91,25 @@ def retrieve_top_k(chunks: list[dict], question: str, preferred_content_type: st
         scored.append((score, chunk["chunk_id"]))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [chunk_id for _, chunk_id in scored[:top_k]]
+    retrieved_ids = [chunk_id for _, chunk_id in scored[:top_k]]
+    update_current_span(
+        output={"retrieved_chunk_ids": retrieved_ids},
+        metadata={"candidate_count": len(scored)},
+    )
+    return retrieved_ids
 
 
 @observe_if_configured(name="ragas_retrieval_eval", as_type="evaluator", capture_input=False, capture_output=False)
 def run_eval(chunks_path: Path, gold_path: Path, output_path: Path, top_k: int) -> dict:
     chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
     gold = json.loads(gold_path.read_text(encoding="utf-8"))
+    update_current_span(
+        input={
+            "top_k": top_k,
+            "query_count": len(gold),
+            "corpus_chunk_count": len(chunks),
+        }
+    )
 
     samples = []
     per_query = []
@@ -146,6 +170,14 @@ def run_eval(chunks_path: Path, gold_path: Path, output_path: Path, top_k: int) 
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    update_current_span(
+        output={
+            "hit_rate_at_k": report["hit_rate_at_k"],
+            "id_based_context_precision": ragas_precision,
+            "id_based_context_recall": ragas_recall,
+        },
+        metadata={"query_count": len(per_query), "top_k": top_k},
+    )
 
     langfuse_client = get_langfuse_client()
     if langfuse_client is not None:

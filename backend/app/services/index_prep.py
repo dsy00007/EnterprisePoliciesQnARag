@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from .embedder import DeterministicHashEmbedder
+from .embedder import TextEmbedder
 
 
-def build_index_documents(chunks: list[dict[str, Any]], embedder: DeterministicHashEmbedder) -> list[dict[str, Any]]:
+def build_index_documents(chunks: list[dict[str, Any]], embedder: TextEmbedder) -> list[dict[str, Any]]:
     texts = [chunk.get("content", "") for chunk in chunks]
     vectors = embedder.embed_texts(texts)
 
@@ -13,7 +13,7 @@ def build_index_documents(chunks: list[dict[str, Any]], embedder: DeterministicH
     for chunk, vector in zip(chunks, vectors):
         index_docs.append(
             {
-                "id": chunk["chunk_id"],
+                "chunk_id": chunk["chunk_id"],
                 "document_id": chunk.get("document_id"),
                 "document_name": chunk.get("document_name"),
                 "content": chunk.get("content", ""),

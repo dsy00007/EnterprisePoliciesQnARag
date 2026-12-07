@@ -3,6 +3,7 @@ import tiktoken
 from pathlib import Path
 import sys
 import re
+from app.core.observability import observe_if_configured, update_current_span
 
 try:
     from app.services.table_normalizer import table_to_text
@@ -109,7 +110,16 @@ class DocumentChunker:
 
         return None
 
+    @observe_if_configured(name="create_chunks", as_type="chain", capture_input=False, capture_output=False)
     def create_chunks(self, document):
+
+        update_current_span(
+            input={
+                "element_count": len(document["content"]),
+                "max_tokens": self.max_tokens,
+                "target_tokens": self.target_tokens,
+            }
+        )
 
         chunks = []
         current_text = ""
@@ -317,4 +327,13 @@ class DocumentChunker:
                 current_section_hint,
             )
 
+        chunk_type_counts = {}
+        for chunk in chunks:
+            content_type = chunk["content_type"]
+            chunk_type_counts[content_type] = chunk_type_counts.get(content_type, 0) + 1
+
+        update_current_span(
+            output={"chunk_count": len(chunks)},
+            metadata={"chunk_counts_by_type": chunk_type_counts},
+        )
         return chunks

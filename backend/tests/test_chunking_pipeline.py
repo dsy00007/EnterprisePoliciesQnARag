@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 
 try:
+    from app.core.observability import flush_langfuse, observe_if_configured, update_current_span
     from app.services.document_processor import process_pdf
     from app.services.document_builder import build_document
     from app.services.chunking import DocumentChunker
@@ -10,6 +11,7 @@ try:
 except ModuleNotFoundError:
     backend_root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(backend_root))
+    from app.core.observability import flush_langfuse, observe_if_configured, update_current_span
     from app.services.document_processor import process_pdf
     from app.services.document_builder import build_document
     from app.services.chunking import DocumentChunker
@@ -27,25 +29,40 @@ if not PDF_FILES:
 
 PDF_PATH = PDF_FILES[0]
 
-# Step 1: Process PDF
-processed = process_pdf(str(PDF_PATH))
-
-# Step 2: Build unified document
-document = build_document(processed)
-
-# Step 3: Generate chunks
-chunker = DocumentChunker()
-
-chunks = chunker.create_chunks(document)
-
-ARTIFACTS_DIR = PROJECT_ROOT / "backend" / "extracted_samples"
-
-saved_paths = save_pipeline_artifacts(
-    processed,
-    document,
-    chunks,
-    ARTIFACTS_DIR,
+@observe_if_configured(
+    name="document_ingestion_pipeline",
+    as_type="chain",
+    capture_input=False,
+    capture_output=False,
 )
+def run_ingestion_pipeline(pdf_path: Path):
+    update_current_span(input={"source_type": pdf_path.suffix.lower()})
+
+    processed = process_pdf(str(pdf_path))
+    document = build_document(processed)
+    chunker = DocumentChunker()
+    chunks = chunker.create_chunks(document)
+
+    artifacts_dir = PROJECT_ROOT / "backend" / "extracted_samples"
+    saved_paths = save_pipeline_artifacts(
+        processed,
+        document,
+        chunks,
+        artifacts_dir,
+    )
+
+    update_current_span(
+        output={
+            "page_count": processed["total_pages"],
+            "element_count": len(document["content"]),
+            "chunk_count": len(chunks),
+        },
+        metadata={"pipeline": "pdf_extract_normalize_build_chunk_persist"},
+    )
+    return processed, document, chunker, chunks, saved_paths
+
+
+processed, document, chunker, chunks, saved_paths = run_ingestion_pipeline(PDF_PATH)
 
 # Step 4: Validate
 print("Document:", document["document_name"])
@@ -79,3 +96,5 @@ for chunk in chunks:
         assert chunk["table_classification"] is not None
     else:
         assert chunk["table_classification"] is None
+
+flush_langfuse()

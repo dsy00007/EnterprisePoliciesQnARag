@@ -27,26 +27,40 @@ This file is the challenge/change tracker for the Enterprise RAG project. It rec
 
 ## Active Challenges
 
+### CH-006: Azure embedding and Search indexing not connected
+
+- **Status:** Investigating
+- **Area:** Retrieval
+- **Symptom:** Index-ready chunks used deterministic local hash vectors and were not uploaded to Azure AI Search.
+- **Impact:** Vectors cannot support semantic retrieval, and the Azure index cannot serve the query path.
+- **Evidence:** No Azure/OpenAI/Search settings are present in the ignored `.env`; offline fake-client test passes, but no cloud upload has been made.
+- **Baseline:** Local index-prep produced 9 records with 64-dimensional deterministic vectors; no Azure Search adapter existed.
+- **Change:** Added an Entra-authenticated Azure OpenAI embedder, classic Azure AI Search schema/indexer pinned to GA data-plane API `2026-10-01`, merge-or-upload batching, explicit `--confirm-upload` gate, Langfuse metadata-only trace, and offline fake-client tests.
+- **Experiment:** 2026-12-06 ran `python backend/tests/test_azure_search_indexer.py`, checked CLI help and upload gating, verified current Microsoft Learn contracts for index create/update and document indexing, and checked Azure configuration presence without printing values.
+- **Result:** Offline tests passed for embedding response ordering, dimension-aligned HNSW schema, batched upsert, and refusing a mismatched existing-index dimension. The CLI blocks transfer without explicit confirmation. No `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, or `AZURE_SEARCH_ENDPOINT` settings are present; no Azure writes were attempted.
+- **Follow-up:** Add endpoint/deployment settings to ignored `.env`, sign in with `az login`, confirm the identity's scoped roles and corpus boundary, then run `python backend/scripts/index_chunks_to_azure_search.py --confirm-upload` and verify the index contents.
+- **Related learning step:** Phase 5.1
+
 ### CH-005: Missing unified traceability across ingestion and evaluation runs
 
 - **Status:** Investigating
 - **Area:** Retrieval
 - **Symptom:** Pipeline scripts produced artifacts and metrics, but there was no shared tracing context to analyze run-level behavior or compare experiments quickly.
 - **Impact:** Slower debugging loop for retrieval and ingestion changes and weak production-readiness for post-launch incident analysis.
-- **Evidence:** No Langfuse setup or instrumentation existed in backend core and script entry points.
+- **Evidence:** Self-hosted Langfuse observations API returned the instrumented ingestion and evaluator traces using the official CLI.
 - **Baseline:** Local outputs only (console and JSON artifacts), no trace spans or run-linked scores.
-- **Change:** Added optional Langfuse observability utility at `backend/app/core/observability.py` and instrumented `evaluation/run_ragas_retrieval_eval.py` and `backend/tests/test_embedding_index_prep.py` with metadata-only spans and trace scores.
-- **Experiment:** 2026-12-05 local validation with tracing disabled by default unless Langfuse credentials are provided.
-- **Result:** Instrumentation paths are active and safe-by-default (no content capture); trace emission is controlled by environment variables.
-- **Follow-up:** Instrument query API generation path when Phase 6 starts and ingestion pipeline internals during Phase 5.2 to 5.3.
+- **Change:** Added optional Langfuse setup in `backend/app/core/observability.py`, including loading the ignored project `.env`, the local self-host default, and stable service naming. Added nested ingestion and retrieval evaluator observations with explicit, minimal input/output and evaluation scores.
+- **Experiment:** 2026-12-06 ran `backend/tests/test_chunking_pipeline.py`, `backend/tests/test_embedding_index_prep.py`, and `evaluation/run_ragas_retrieval_eval.py`; fetched observations and scores through the self-hosted Langfuse CLI.
+- **Result:** Ingestion trace `414f3c29e999dca6d39f7cefff620f8f` has root plus nested processing/build/chunk observations. Evaluator trace `93de29903f3a175fcead5f6c81edd49d` has five retrieval children and persisted scores: hit@3 1.0, precision 0.333, recall 1.0. Inputs/outputs exclude PDF text and filenames; service name is `enterprise-rag`.
+- **Follow-up:** Instrument query API and model generations when Phase 6 is implemented; add session/user identifiers only when those contracts exist.
 - **Related learning step:** Phase 5.1 and Phase 10.1
 
 #### 2026-12-06 self-host endpoint configuration
 
 - **Change:** Defaulted the SDK endpoint to `http://localhost:3000`, while preserving `LANGFUSE_HOST` override for another self-hosted endpoint; documented the local operator workflow in `architecture/langfuse-adoption-plan.md`.
-- **Experiment:** Validated local default and custom endpoint override; ran Ragas retrieval evaluation without Langfuse credentials.
-- **Result:** Both endpoint checks passed and evaluation completed with `hit@3 = 1.0`. No self-hosted Langfuse server has been deployed by this repository yet.
-- **Follow-up:** Start the official Langfuse self-host deployment, create project API keys, and confirm traces appear in the UI.
+- **Experiment:** Validated local default and custom endpoint override; ran Ragas retrieval evaluation without Langfuse credentials, then verified trace delivery after the user's self-hosted Compose deployment started.
+- **Result:** Endpoint checks passed and the self-hosted UI is reachable at `http://localhost:3000`.
+- **Follow-up:** Use the self-hosted trace records as evidence for ongoing instrumentation work.
 
 ### CH-004: No embedding/index loading baseline for retrieval phase
 
