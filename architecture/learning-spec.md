@@ -34,7 +34,7 @@ The teaching agent advances one step at a time and marks completion after implem
 - [x] 4.4 Validate chunk quality on sample queries
 
 ## Phase 5: Embeddings And Retrieval
-- [ ] 5.1 Generate embeddings and load Azure AI Search index
+- [x] 5.1 Generate embeddings and load ChromaDB index
 - [ ] 5.2 Implement hybrid retrieval (keyword + vector)
 - [ ] 5.3 Add reranking and result scoring diagnostics
 - [ ] 5.4 Define retrieval quality thresholds

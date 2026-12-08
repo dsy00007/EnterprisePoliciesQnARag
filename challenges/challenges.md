@@ -27,6 +27,20 @@ This file is the challenge/change tracker for the Enterprise RAG project. It rec
 
 ## Active Challenges
 
+### CH-007: Gemini + Chroma ingestion path not implemented
+
+- **Status:** Investigating
+- **Area:** Retrieval
+- **Symptom:** The repository lacked a production-like ingestion path that embeds chunk text with Gemini and stores vectors in ChromaDB with persistent storage.
+- **Impact:** Team could not validate the requested Gemini embedding setup, persistent local vector storage, or reuse vectors from a reference artifact.
+- **Evidence:** No Chroma indexer service or Gemini-to-Chroma indexing script existed under `backend/app/services/` and `backend/scripts/`.
+- **Baseline:** Existing flow supported deterministic local vectors and Azure Search indexing only.
+- **Change:** Added `GeminiEmbedder` (`gemini-embedding-001`) and `ChromaIndexer` services, a CLI ingestion script that writes a reference JSONL and upserts to Chroma, a Docker Compose Chroma service, and an offline fake-client test.
+- **Experiment:** 2026-12-08 ran `python backend/tests/test_gemini_chroma_indexer.py`, `python backend/scripts/index_chunks_to_chroma.py --confirm-upload`, and a direct Chroma count check.
+- **Result:** Test passed. Live indexing upserted 9 documents with `vector_dimensions=3072` into collection `enterprise-policies-chunks`. Reference vectors were saved to `backend/extracted_samples/2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.chunks.gemini-embedding-001.index-ready.jsonl`. Persistent collection count verification returned `count=9`.
+- **Follow-up:** Validate retrieval quality against the gold set and define acceptance thresholds before marking this challenge resolved.
+- **Related learning step:** Phase 5.1
+
 ### CH-006: Azure embedding and Search indexing not connected
 
 - **Status:** Investigating

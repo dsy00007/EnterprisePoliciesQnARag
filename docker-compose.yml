@@ -271,6 +271,17 @@ services:
       timeout: 10s
       retries: 10
 
+  chromadb:
+    image: chromadb/chroma:1.3.2
+    restart: always
+    environment:
+      IS_PERSISTENT: TRUE
+      PERSIST_DIRECTORY: /chroma/chroma
+    ports:
+      - 127.0.0.1:8000:8000
+    volumes:
+      - chroma_data:/chroma/chroma
+
   postgres:
     image: docker.io/postgres:${POSTGRES_VERSION:-17}
     restart: always
@@ -300,4 +311,6 @@ volumes:
   langfuse_minio_data:
     driver: local
   langfuse_redis_data:
+    driver: local
+  chroma_data:
     driver: local

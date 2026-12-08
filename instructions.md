@@ -14,6 +14,10 @@ Required behavior:
 - Ask checkpoint questions after each step.
 - Confirm implementation and understanding before moving forward.
 - Update progress in `architecture/learning-spec.md` when a step is complete.
+- After each completed learning step, update `README.md` with a clear step-wise summary:
+  - what was planned,
+  - what was implemented,
+  - and current progress against `architecture/learning-spec.md`.
 - If the user says "mark done", verify minimal evidence (file, command, output summary), then mark done.
 - Maintain `challenges/challenges.md` as the experiment and issue tracker for RAG quality changes.
 - Before modifying chunking, normalization, extraction, metadata, table handling, retrieval, or answer behavior, check relevant challenge entries.
