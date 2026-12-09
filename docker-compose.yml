@@ -271,17 +271,6 @@ services:
       timeout: 10s
       retries: 10
 
-  chromadb:
-    image: chromadb/chroma:1.3.2
-    restart: always
-    environment:
-      IS_PERSISTENT: TRUE
-      PERSIST_DIRECTORY: /chroma/chroma
-    ports:
-      - 127.0.0.1:8000:8000
-    volumes:
-      - chroma_data:/chroma/chroma
-
   postgres:
     image: docker.io/postgres:${POSTGRES_VERSION:-17}
     restart: always
@@ -301,6 +290,50 @@ services:
     volumes:
       - langfuse_postgres_data:/var/lib/postgresql/data
 
+  rag-runner:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.runner
+    profiles:
+      - pipeline
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /workspace/backend
+      LANGFUSE_BASE_URL: ${LANGFUSE_DOCKER_BASE_URL:-http://langfuse-web:3000}
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    command: ["python", "--version"]
+
+  rag-test-pipeline:
+    profiles:
+      - pipeline
+    extends:
+      service: rag-runner
+    command: ["python", "backend/tests/test_chunking_pipeline.py"]
+
+  rag-eval-retrieval:
+    profiles:
+      - pipeline
+    extends:
+      service: rag-runner
+    command: ["python", "evaluation/run_ragas_retrieval_eval.py"]
+
+  rag-prepare-index-docs:
+    profiles:
+      - pipeline
+    extends:
+      service: rag-runner
+    command: ["python", "backend/tests/test_embedding_index_prep.py"]
+
+  rag-index-azure:
+    profiles:
+      - pipeline
+    extends:
+      service: rag-runner
+    command: ["python", "backend/scripts/index_chunks_to_azure_search.py", "--confirm-upload"]
+
 volumes:
   langfuse_postgres_data:
     driver: local
@@ -311,6 +344,4 @@ volumes:
   langfuse_minio_data:
     driver: local
   langfuse_redis_data:
-    driver: local
-  chroma_data:
     driver: local

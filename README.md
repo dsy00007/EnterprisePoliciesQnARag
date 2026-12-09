@@ -1,70 +1,68 @@
 # Enterprise RAG
 
-Project scaffold for an enterprise-grade Retrieval-Augmented Generation (RAG) system.
+Project scaffold for an enterprise-grade Retrieval-Augmented Generation (RAG) system. The current implementation is a local PDF extraction, normalization, and chunking pipeline; it does not yet expose an HTTP API or require Azure services.
 
-## How This README Is Maintained
+## Local setup (Windows)
 
-This README is updated step-by-step by the teacher workflow to reflect:
-1. planned architecture,
-2. what has been implemented,
-3. and progress from [architecture/learning-spec.md](architecture/learning-spec.md).
-
-## Planned Architecture (From Day 1)
-
-The system is designed as two clearly separated paths:
-
-- **Ingestion path (write side)**: PDFs -> extraction/OCR -> chunking -> embeddings -> indexing.
-- **Query path (read side)**: user question -> retrieval -> grounded answer with citations.
-
-High-level components:
-- **Frontend**: chat UI for questions, answers, and citations.
-- **Backend (FastAPI)**: APIs and orchestration.
-- **RAG core**: retrieval, reranking, grounded generation, and fallback behavior.
-- **Data/search plane**: vector/hybrid search + embedding/generation providers.
-- **Cross-cutting guardrails**: auth, observability, evaluation, and safety checks.
-
-## Learning Progress Snapshot
-
-Source of truth: [architecture/learning-spec.md](architecture/learning-spec.md)
-
-- **Phase 1 complete items**: 1.1
-- **Phase 4 complete items**: 4.1, 4.2, 4.3, 4.4
-- **Phase 5 complete items**: 5.1
-- All other items are still pending.
-
-## What Has Been Done So Far (Step-Wise)
-
-1. **Collection profiling (1.1)**
-   - Analyzed representative PDF samples and collection characteristics before scaling.
-
-2. **Baseline chunking (4.1)**
-   - Implemented first chunking strategy to split extracted content into retrieval-friendly units.
-
-3. **Metadata-aware chunk enrichment (4.2)**
-   - Added metadata per chunk (document identity and page/context signals) to support citations.
-
-4. **Index schema definition (4.3)**
-   - Defined fields needed for retrieval and traceability (chunk text + metadata + vector fields).
-
-5. **Chunk quality validation (4.4)**
-   - Validated chunk usefulness on sample queries to confirm retrieval readiness.
-
-6. **Gemini embeddings + ChromaDB indexing (5.1)**
-   - Added embedding generation and persistent Chroma indexing for chunk vectors and metadata.
-
-## Current Indexing Command (5.1)
-
-Use Gemini embeddings (`gemini-embedding-001`) and persist vectors in ChromaDB:
-
-1. Ensure `GEMINI_API_KEY` is set in `.env`.
-2. Install backend dependencies from [backend/requirements.txt](backend/requirements.txt).
-3. Run:
+Use Python 3.12 or newer. From the repository root, create and activate a virtual environment, then install the backend dependencies:
 
 ```powershell
-python backend/scripts/index_chunks_to_chroma.py --confirm-upload
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend\requirements.txt
 ```
 
-This command:
-- embeds each chunk with Gemini,
-- writes an index-ready JSONL with vectors for reference,
-- and upserts vectors + metadata into a persistent Chroma collection.
+If PowerShell prevents activation, run the commands directly through the venv interpreter instead:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+## Verify the backend
+
+From the repository root, run the scripts in reverse filename order, ending with the chunking smoke test:
+
+```powershell
+python backend\tests\test_table_normalizer.py
+python backend\tests\test_document_processor.py
+python backend\tests\test_document_normalizer.py
+python backend\tests\test_chunking_pipeline.py
+```
+
+The document processor script prints extraction and table results for the sample PDFs. The chunking script reads the first PDF under `sample-documents` and prints the generated chunks. These are standalone scripts, not a configured pytest suite.
+
+## Run the pipeline in Docker
+
+The repository already includes a self-hosted Langfuse stack in `docker-compose.yml`. This now also includes a Python pipeline runner image and one-shot pipeline services under the `pipeline` profile.
+
+### Build the pipeline runner image
+
+```powershell
+docker compose --profile pipeline build rag-runner
+```
+
+### Run pipeline scripts inside Docker
+
+```powershell
+# PDF extract -> normalize -> build -> chunk smoke test
+docker compose --profile pipeline run --rm rag-test-pipeline
+
+# Deterministic embedding/index-prep export
+docker compose --profile pipeline run --rm rag-prepare-index-docs
+
+# Retrieval evaluation report
+docker compose --profile pipeline run --rm rag-eval-retrieval
+```
+
+### Optional: Azure indexing from Docker
+
+This requires Azure identity and endpoint settings in `.env`, plus the same data-transfer approval gate used locally.
+
+```powershell
+docker compose --profile pipeline run --rm rag-index-azure
+```
+
+### Langfuse endpoint when running inside Docker
+
+- For container-to-container tracing, the runner uses `http://langfuse-web:3000`.
+- Override this by setting `LANGFUSE_DOCKER_BASE_URL` before running compose if you want to send traces to another Langfuse endpoint.

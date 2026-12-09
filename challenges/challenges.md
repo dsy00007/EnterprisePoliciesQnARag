@@ -27,20 +27,6 @@ This file is the challenge/change tracker for the Enterprise RAG project. It rec
 
 ## Active Challenges
 
-### CH-007: Gemini + Chroma ingestion path not implemented
-
-- **Status:** Investigating
-- **Area:** Retrieval
-- **Symptom:** The repository lacked a production-like ingestion path that embeds chunk text with Gemini and stores vectors in ChromaDB with persistent storage.
-- **Impact:** Team could not validate the requested Gemini embedding setup, persistent local vector storage, or reuse vectors from a reference artifact.
-- **Evidence:** No Chroma indexer service or Gemini-to-Chroma indexing script existed under `backend/app/services/` and `backend/scripts/`.
-- **Baseline:** Existing flow supported deterministic local vectors and Azure Search indexing only.
-- **Change:** Added `GeminiEmbedder` (`gemini-embedding-001`) and `ChromaIndexer` services, a CLI ingestion script that writes a reference JSONL and upserts to Chroma, a Docker Compose Chroma service, and an offline fake-client test.
-- **Experiment:** 2026-12-08 ran `python backend/tests/test_gemini_chroma_indexer.py`, `python backend/scripts/index_chunks_to_chroma.py --confirm-upload`, and a direct Chroma count check.
-- **Result:** Test passed. Live indexing upserted 9 documents with `vector_dimensions=3072` into collection `enterprise-policies-chunks`. Reference vectors were saved to `backend/extracted_samples/2c7392e0-1769-414f-8db5-f964ba8b94c6-Employee Leave Policy.chunks.gemini-embedding-001.index-ready.jsonl`. Persistent collection count verification returned `count=9`.
-- **Follow-up:** Validate retrieval quality against the gold set and define acceptance thresholds before marking this challenge resolved.
-- **Related learning step:** Phase 5.1
-
 ### CH-006: Azure embedding and Search indexing not connected
 
 - **Status:** Investigating
@@ -75,6 +61,22 @@ This file is the challenge/change tracker for the Enterprise RAG project. It rec
 - **Experiment:** Validated local default and custom endpoint override; ran Ragas retrieval evaluation without Langfuse credentials, then verified trace delivery after the user's self-hosted Compose deployment started.
 - **Result:** Endpoint checks passed and the self-hosted UI is reachable at `http://localhost:3000`.
 - **Follow-up:** Use the self-hosted trace records as evidence for ongoing instrumentation work.
+
+#### 2026-12-07 trace audit against Langfuse best practices
+
+- **Baseline:** Azure OpenAI embedding calls were untraced (no model, token usage, or cost); observation names mixed snake_case nouns (`azure_search_indexing`, `ragas_retrieval_eval`); eval run root was typed `evaluator` with flat retriever children and no ground truth; no environment, trace name, or tags; index-prep smoke test root was mistyped `embedding`.
+- **Change:** Added `embed-texts` `embedding` observations per Azure OpenAI batch (model from response, deployment in metadata, `usage_details` from `prompt_tokens`; counts only, no text). Added `build-index-documents` and `upload-documents` spans under `index-chunks`. Restructured eval into `evaluate-retrieval` → `evaluate-query` (expected IDs in metadata) → `retrieve-chunks` (retrieved IDs, scores, pages) plus `score-retrieval-ragas` evaluator. Renamed observations verb-first kebab-case; defaulted `LANGFUSE_TRACING_ENVIRONMENT=development`; added `trace_attributes()`/`start_observation()` no-op-safe helpers. Trace catalogue documented in `architecture/langfuse-adoption-plan.md`.
+- **Experiment:** Ran `test_azure_search_indexer.py`, `test_chunking_pipeline.py`, `test_embedding_index_prep.py`, `test_document_normalizer.py`, `test_document_processor.py`, `test_table_normalizer.py`, and `run_ragas_retrieval_eval.py`; fetched observations/scores with `npx @langfuse/cli api observations list` and `api scores list`; ran a fake-usage embedding smoke trace.
+- **Result:** All scripts pass; retrieval metrics unchanged (hit@3 1.0, precision 0.333, recall 1.0). Eval trace `fc90421e3bbf80c07b45f1fed1ae9ab9` has `development` env, tags `evaluation`/`retrieval`, 5 `evaluate-query` spans with retriever children, evaluator span, and 3 scores. Embedding smoke trace `c5cd47f87b70ab8d8308e73d086f2c8e` recorded model `text-embedding-3-small`, 42 input tokens, cost computed automatically. Dimension-mismatch run recorded `index-chunks` at level `ERROR` with status message.
+- **Follow-up:** Verify a real Azure embedding trace once CH-006 settings exist; add `generation` observations with prompt linkage, `session_id`, and `user_id` when the Phase 6 query/answer path exists.
+
+#### 2026-12-08 containerized pipeline runner
+
+- **Baseline:** Langfuse services were containerized, but ingestion/evaluation scripts still required local Python venv execution.
+- **Change:** Added `backend/Dockerfile.runner` (Python 3.12 + `backend/requirements.txt`) and pipeline profile services in `docker-compose.yml`: `rag-runner`, `rag-test-pipeline`, `rag-prepare-index-docs`, `rag-eval-retrieval`, and `rag-index-azure`. The runner mounts the repository and sets `PYTHONPATH=/workspace/backend`.
+- **Experiment:** Ran `docker compose --profile pipeline config` and `docker compose --profile pipeline build rag-runner`.
+- **Result:** Compose includes the new services and resolves runner environment (`LANGFUSE_BASE_URL=http://langfuse-web:3000`, `PYTHONPATH=/workspace/backend`); runner image build completes for this repository.
+- **Follow-up:** For Azure indexing in Docker, provide non-interactive Azure credential configuration for the container host/session, then execute `rag-index-azure`.
 
 ### CH-004: No embedding/index loading baseline for retrieval phase
 
