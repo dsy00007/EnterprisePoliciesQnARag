@@ -46,69 +46,6 @@ class DeterministicHashEmbedder:
 
 
 @dataclass(frozen=True)
-class AzureOpenAIEmbeddingConfig:
-    endpoint: str
-    api_version: str
-    deployment: str
-    expected_dimension: int | None = None
-    batch_size: int = 16
-
-
-class AzureOpenAIEmbedder:
-    def __init__(self, config: AzureOpenAIEmbeddingConfig, client=None, credential=None) -> None:
-        self.config = config
-        self._credential = credential
-
-        if client is None:
-            from azure.identity import DefaultAzureCredential, get_bearer_token_provider
-            from openai import AzureOpenAI
-
-            if self._credential is None:
-                self._credential = DefaultAzureCredential(exclude_interactive_browser_credential=True)
-            token_provider = get_bearer_token_provider(
-                self._credential,
-                "https://cognitiveservices.azure.com/.default",
-            )
-            client = AzureOpenAI(
-                azure_endpoint=config.endpoint,
-                api_version=config.api_version,
-                azure_ad_token_provider=token_provider,
-            )
-
-        self._client = client
-
-    def embed_texts(self, texts: list[str]) -> list[list[float]]:
-        vectors: list[list[float]] = []
-
-        for start in range(0, len(texts), self.config.batch_size):
-            batch = texts[start : start + self.config.batch_size]
-            response = self._client.embeddings.create(
-                input=batch,
-                model=self.config.deployment,
-            )
-            batch_vectors = [
-                [float(value) for value in item.embedding]
-                for item in sorted(response.data, key=lambda item: item.index)
-            ]
-
-            if len(batch_vectors) != len(batch):
-                raise ValueError("Embedding response count did not match input count")
-
-            if self.config.expected_dimension is not None:
-                if any(len(vector) != self.config.expected_dimension for vector in batch_vectors):
-                    raise ValueError("Embedding output dimension did not match configured dimension")
-
-            vectors.extend(batch_vectors)
-
-        return vectors
-
-    def close(self) -> None:
-        close_client = getattr(self._client, "close", None)
-        if close_client is not None:
-            close_client()
-
-
-@dataclass(frozen=True)
 class GeminiEmbeddingConfig:
     api_key: str
     model: str = "gemini-embedding-001"

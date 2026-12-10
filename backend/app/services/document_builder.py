@@ -18,8 +18,16 @@ def build_document(processed):
     )
 
     document = {
-        "document_id": processed["document_name"],
+        "document_id": processed.get("document_id", processed["document_name"]),
         "document_name": processed["document_name"],
+        "document_family_id": processed.get("document_family_id", processed["document_name"]),
+        "document_version": processed.get("document_version", "1"),
+        "file_hash": processed.get("file_hash"),
+        "approval_status": processed.get("approval_status", "approved"),
+        "lifecycle_status": processed.get("lifecycle_status", "active"),
+        "effective_from": processed.get("effective_from"),
+        "effective_to": processed.get("effective_to"),
+        "supersedes_document_id": processed.get("supersedes_document_id"),
         "total_pages": processed["total_pages"],
         "content": []
     }

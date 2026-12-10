@@ -27,6 +27,20 @@ This file is the challenge/change tracker for the Enterprise RAG project. It rec
 
 ## Active Challenges
 
+### CH-008: Document replacement version metadata added to chunks and indexes
+
+- **Status:** Implemented
+- **Area:** Metadata
+- **Symptom:** Same-name PDF replacements could overwrite filename-derived chunk IDs or mix active and superseded rules.
+- **Impact:** Retrieval could return both old and new policy values.
+- **Evidence:** Updated `process_pdf`, `build_document`, `DocumentChunker`, `build_index_documents`, Chroma metadata mapping, Azure Search schema, chunk pipeline assertions, and index-schema documentation.
+- **Baseline:** Chunks contained only document name/id and content provenance fields.
+- **Change:** Added `document_family_id`, `document_version`, `file_hash`, `approval_status`, `lifecycle_status`, `effective_from`, `effective_to`, and `supersedes_document_id` to processed/document/chunk/index records.
+- **Experiment:** 2026-12-09 chunk pipeline run generated 9 chunks with approved/active/version-1 metadata and preserved filename-based `.pdf-chunk-*` IDs.
+- **Result:** Metadata is now generated and mapped to both current Chroma and Azure index adapters.
+- **Follow-up:** Add a document registry and cutover workflow before automatic same-name replacement; keep old PDFs and optionally archive their vectors.
+- **Related learning step:** Phase 5.1
+
 ### CH-007: Gemini + Chroma ingestion path not implemented
 
 - **Status:** Investigating
@@ -41,18 +55,18 @@ This file is the challenge/change tracker for the Enterprise RAG project. It rec
 - **Follow-up:** Validate retrieval quality against the gold set and define acceptance thresholds before marking this challenge resolved.
 - **Related learning step:** Phase 5.1
 
-### CH-006: Azure embedding and Search indexing not connected
+### CH-006: Azure embedding and Search indexing superseded for current phase
 
-- **Status:** Investigating
+- **Status:** Resolved
 - **Area:** Retrieval
-- **Symptom:** Index-ready chunks used deterministic local hash vectors and were not uploaded to Azure AI Search.
-- **Impact:** Vectors cannot support semantic retrieval, and the Azure index cannot serve the query path.
-- **Evidence:** No Azure/OpenAI/Search settings are present in the ignored `.env`; offline fake-client test passes, but no cloud upload has been made.
-- **Baseline:** Local index-prep produced 9 records with 64-dimensional deterministic vectors; no Azure Search adapter existed.
-- **Change:** Added an Entra-authenticated Azure OpenAI embedder, classic Azure AI Search schema/indexer pinned to GA data-plane API `2026-10-01`, merge-or-upload batching, explicit `--confirm-upload` gate, Langfuse metadata-only trace, and offline fake-client tests.
-- **Experiment:** 2026-12-06 ran `python backend/tests/test_azure_search_indexer.py`, checked CLI help and upload gating, verified current Microsoft Learn contracts for index create/update and document indexing, and checked Azure configuration presence without printing values.
-- **Result:** Offline tests passed for embedding response ordering, dimension-aligned HNSW schema, batched upsert, and refusing a mismatched existing-index dimension. The CLI blocks transfer without explicit confirmation. No `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_VERSION`, `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`, or `AZURE_SEARCH_ENDPOINT` settings are present; no Azure writes were attempted.
-- **Follow-up:** Add endpoint/deployment settings to ignored `.env`, sign in with `az login`, confirm the identity's scoped roles and corpus boundary, then run `python backend/scripts/index_chunks_to_azure_search.py --confirm-upload` and verify the index contents.
+- **Symptom:** Azure-specific embedding/index code was introduced while the selected current implementation uses Gemini embeddings and ChromaDB.
+- **Impact:** Extra Azure dependencies and adapters could confuse the active ingestion architecture and imply an Azure upload was complete when it was not.
+- **Evidence:** Phase 5.1 is implemented for Gemini + ChromaDB, live Azure settings are absent, and no Azure Search source files are part of the active backend.
+- **Baseline:** The repository contained Azure Search and Azure OpenAI adapters that were useful for prototyping but were not selected for the current local system.
+- **Change:** Removed Azure Search implementation files, Azure-specific requirements, and Azure embedder classes. Kept Azure AI Search as an explicitly optional enterprise target in architecture documentation.
+- **Experiment:** 2026-12-09 dependency check, Gemini/Chroma fake test, chunk pipeline run, and source verification confirmed the active implementation no longer depends on Azure Search code.
+- **Result:** The active retrieval design uses Gemini embeddings and ChromaDB only; Azure deployment may be reconsidered later for production scale or enterprise requirements.
+- **Follow-up:** Do not reintroduce Azure dependencies unless Azure is selected as the production vector-store target with resource settings and deployment approval.
 - **Related learning step:** Phase 5.1
 
 ### CH-005: Missing unified traceability across ingestion and evaluation runs

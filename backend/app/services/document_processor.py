@@ -1,4 +1,5 @@
 
+import hashlib
 from pathlib import Path
 
 import pymupdf
@@ -10,7 +11,7 @@ from app.core.observability import observe_if_configured, update_current_span
 
 
 @observe_if_configured(name="process_pdf", as_type="chain", capture_input=False, capture_output=False)
-def process_pdf(pdf_path: str):
+def process_pdf(pdf_path: str, document_metadata: dict | None = None):
     """
     Main PDF processing pipeline.
 
@@ -22,6 +23,10 @@ def process_pdf(pdf_path: str):
 
     pdf_path = Path(pdf_path)
     update_current_span(input={"source_type": pdf_path.suffix.lower()})
+
+    document_metadata = document_metadata or {}
+    file_hash = hashlib.sha256(pdf_path.read_bytes()).hexdigest()
+    family_id = document_metadata.get("document_family_id", pdf_path.stem)
 
     extracted_pages = []
     extracted_tables = []
@@ -65,6 +70,15 @@ def process_pdf(pdf_path: str):
 
     result = {
         "document_name": pdf_path.name,
+        "document_family_id": document_metadata.get("document_family_id", family_id),
+        "document_id": document_metadata.get("document_id", pdf_path.name),
+        "document_version": document_metadata.get("document_version", "1"),
+        "file_hash": file_hash,
+        "approval_status": document_metadata.get("approval_status", "approved"),
+        "lifecycle_status": document_metadata.get("lifecycle_status", "active"),
+        "effective_from": document_metadata.get("effective_from"),
+        "effective_to": document_metadata.get("effective_to"),
+        "supersedes_document_id": document_metadata.get("supersedes_document_id"),
         "total_pages": len(extracted_pages),
         "raw_pages": extracted_pages,
         "normalized_paragraphs": normalized_paragraphs,

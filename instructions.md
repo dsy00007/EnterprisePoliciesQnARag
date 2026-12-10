@@ -40,8 +40,9 @@ Use Azure services plus open-source tools so concepts are transferable.
 - Frontend: React + TypeScript
 - Backend: Python + FastAPI
 - LLM: Azure OpenAI / Microsoft Foundry
-- Embeddings: Azure OpenAI embedding deployment
-- Vector + hybrid search: Azure AI Search
+- Embeddings: Gemini embedding deployment for the current local implementation
+- Vector search: ChromaDB for the current local implementation
+- Enterprise vector/hybrid target: Azure AI Search, not enabled until selected for production
 - Document storage: Azure Blob Storage
 - PDF extraction: PyMuPDF
 - OCR: Azure AI Document Intelligence

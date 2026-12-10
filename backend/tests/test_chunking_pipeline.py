@@ -91,6 +91,11 @@ for chunk in chunks:
     assert chunk["page_start"] == min(chunk["source_pages"])
     assert chunk["page_end"] == max(chunk["source_pages"])
     assert "source_element_id" in chunk
+    assert chunk["document_family_id"]
+    assert chunk["document_version"]
+    assert chunk["file_hash"]
+    assert chunk["approval_status"] == "approved"
+    assert chunk["lifecycle_status"] == "active"
 
     if chunk["content_type"] == "table":
         assert chunk["table_classification"] is not None

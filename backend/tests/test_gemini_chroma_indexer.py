@@ -60,6 +60,14 @@ def sample_chunks(count: int = 3) -> list[dict]:
             "chunk_index": index,
             "document_id": "policy.pdf",
             "document_name": "policy.pdf",
+            "document_family_id": "policy",
+            "document_version": "1",
+            "file_hash": "test-hash",
+            "approval_status": "approved",
+            "lifecycle_status": "active",
+            "effective_from": None,
+            "effective_to": None,
+            "supersedes_document_id": None,
             "content": f"Policy text {index}",
             "content_type": "paragraph",
             "source_pages": [index],
@@ -98,6 +106,11 @@ def main() -> None:
     assert batch["ids"] == ["policy-chunk-1", "policy-chunk-2", "policy-chunk-3"]
     assert batch["documents"][0] == "Policy text 1"
     assert batch["metadatas"][0]["source_pages"] == "[1]"
+    assert batch["metadatas"][0]["document_family_id"] == "policy"
+    assert batch["metadatas"][0]["document_version"] == "1"
+    assert batch["metadatas"][0]["file_hash"] == "test-hash"
+    assert batch["metadatas"][0]["approval_status"] == "approved"
+    assert batch["metadatas"][0]["lifecycle_status"] == "active"
     assert batch["metadatas"][0]["source_element_id"] == '["paragraph-1"]'
 
     print("PASS: Gemini embedding + Chroma upsert with metadata serialization")
